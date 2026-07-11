@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/", "destination": "/phong-stem-thcs-3d.html" }
+  ]
+}
