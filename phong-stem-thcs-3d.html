@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Phòng học STEM THCS — Mô phỏng 3D</title>
+<style>
+  :root{
+    --teal:#17817e; --amber:#f2a900; --navy:#16273b; --dash:#2fa08f;
+    --green:#3fae74; --ink:#16273b; --panel:rgba(255,255,255,.92);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e141b;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+
+  .hud{position:absolute;pointer-events:none;color:var(--ink)}
+  .title{top:18px;left:20px;max-width:60%}
+  .title h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.2px;
+    color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.55)}
+  .title p{margin:4px 0 0;font-size:12.5px;font-style:italic;color:#cfe4e3;
+    text-shadow:0 1px 8px rgba(0,0,0,.5)}
+
+  .legend{top:18px;right:18px;background:var(--panel);border-radius:14px;
+    padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.35);
+    backdrop-filter:blur(6px);pointer-events:auto;width:250px}
+  .legend h2{margin:0 0 8px;font-size:11px;text-transform:uppercase;
+    letter-spacing:.8px;color:#5a6b78}
+  .lg{display:flex;gap:9px;align-items:flex-start;margin:7px 0;font-size:12px;line-height:1.3}
+  .dot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;margin-top:1px}
+  .lg b{font-weight:700}
+  .lg span{color:#5a6b78}
+
+  .controls{bottom:16px;left:50%;transform:translateX(-50%);
+    display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
+    background:var(--panel);padding:7px;border-radius:14px;
+    box-shadow:0 8px 30px rgba(0,0,0,.35);pointer-events:auto;
+    backdrop-filter:blur(6px);max-width:94vw}
+  .controls button{border:0;cursor:pointer;font-size:12.5px;font-weight:600;
+    padding:8px 13px;border-radius:9px;background:#eef1f3;color:var(--ink);
+    transition:.15s;font-family:inherit}
+  .controls button:hover{background:#e2e7ea;transform:translateY(-1px)}
+  .controls button.active{background:var(--navy);color:#fff}
+  .controls button.tealbtn.active{background:var(--teal)}
+  .controls button.amberbtn.active{background:var(--amber);color:var(--navy)}
+  .controls button.dashbtn.active{background:var(--dash)}
+
+  .hint{bottom:70px;left:50%;transform:translateX(-50%);font-size:11.5px;
+    color:#bcd; text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .rotbtn{position:absolute;bottom:16px;right:16px;pointer-events:auto}
+  .rotbtn button{border:0;cursor:pointer;font-size:12.5px;font-weight:600;
+    padding:9px 14px;border-radius:11px;background:var(--panel);color:var(--ink);
+    box-shadow:0 8px 30px rgba(0,0,0,.35);font-family:inherit}
+  .rotbtn button.on{background:var(--teal);color:#fff}
+
+  @media(max-width:640px){
+    .title{max-width:100%}.legend{display:none}
+    .controls button{padding:7px 10px;font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div class="hud title">
+  <h1>Phòng học STEM THCS — Mô phỏng 3D</h1>
+  <p>Ba khu vận hành song song · học theo trạm luân chuyển · giáo viên bao quát toàn phòng</p>
+</div>
+
+<div class="hud legend">
+  <h2>Sơ đồ chuyên môn</h2>
+  <div class="lg"><span class="dot" style="background:var(--teal)"></span>
+    <div><b>Khu 1 — Trải nghiệm nhập vai</b><br><span>Góc VR + nhà lưới bay drone</span></div></div>
+  <div class="lg"><span class="dot" style="background:var(--amber)"></span>
+    <div><b>Khu 2 — Robotics &amp; AIoT</b><br><span>Sa bàn thành phố · cánh tay robot · nhà máy mini (trung tâm phòng)</span></div></div>
+  <div class="lg"><span class="dot" style="background:var(--navy)"></span>
+    <div><b>Khu 3 — Khoa học &amp; Chế tạo</b><br><span>In 3D · cắt laser · trạm năng lượng xanh</span></div></div>
+  <div class="lg"><span class="dot" style="background:var(--dash);outline:2px dashed var(--dash);outline-offset:2px"></span>
+    <div><b>Tường tương tác AI + Vườn cơ khí</b><br><span>Mô-đun AI treo tường + kệ 5 cơ cấu máy</span></div></div>
+</div>
+
+<div class="hud controls" id="controls">
+  <button data-view="overview" class="active">Toàn cảnh</button>
+  <button data-view="k1" class="tealbtn">Khu 1 · Nhập vai</button>
+  <button data-view="k2" class="amberbtn">Khu 2 · Robotics</button>
+  <button data-view="k3">Khu 3 · Chế tạo</button>
+  <button data-view="wall" class="dashbtn">Tường AI</button>
+  <button data-view="teacher">Bàn GV · Màn 75"</button>
+</div>
+
+<div class="hud hint">Kéo để xoay · Lăn chuột / chụm để phóng to · Chuột phải để di chuyển</div>
+<div class="rotbtn"><button id="rot" class="on">◇ Tự xoay</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ---------- palette ---------- */
+const COL = {
+  teal:0x17817e, amber:0xf2a900, navy:0x16273b, dash:0x2fa08f, green:0x3fae74,
+  floor:0xe9e6df, floorTint:0xf3f1ea, wall:0xf4f2ec, wall2:0xe7e3d9,
+  metal:0x9aa4ac, dark:0x2b3946, white:0xf7f7f4, wood:0xc9a678, red:0xe0533d,
+  blue:0x2f6fb0, glass:0x8fd0d6
+};
+
+/* ---------- scene / renderer ---------- */
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e141b);
+scene.fog = new THREE.Fog(0x0e141b, 26, 46);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+/* ---------- lights ---------- */
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9099a0, 0.75));
+const amb = new THREE.AmbientLight(0xffffff, 0.35); scene.add(amb);
+const sun = new THREE.DirectionalLight(0xfff3e0, 1.05);
+sun.position.set(9, 15, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+const s=16; sun.shadow.camera.left=-s;sun.shadow.camera.right=s;
+sun.shadow.camera.top=s;sun.shadow.camera.bottom=-s;
+sun.shadow.camera.near=1;sun.shadow.camera.far=50;sun.shadow.bias=-0.0004;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xdfeaff, 0.35); fill.position.set(-8,7,-6); scene.add(fill);
+
+/* ---------- animated refs (declared early) ---------- */
+let DRONE,CAR,ROBOARM,WIND;
+
+/* ---------- helpers ---------- */
+const std=(c,r=0.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const G = (mesh)=>{mesh.castShadow=true;mesh.receiveShadow=true;return mesh;};
+function box(w,h,d,mat){return G(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat));}
+function cyl(rt,rb,h,mat,seg=24){return G(new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat));}
+function grp(x,y,z){const g=new THREE.Group();g.position.set(x||0,y||0,z||0);scene.add(g);return g;}
+
+// generic 4-leg table
+function table(w,d,h,topMat,x,z,legMat){
+  const g=new THREE.Group();
+  const top=box(w,0.06,d,topMat||std(COL.wood,0.7)); top.position.y=h; g.add(top);
+  const lm=legMat||std(COL.metal,0.5,0.4);
+  const lx=w/2-0.06, lz=d/2-0.06;
+  [[-lx,-lz],[lx,-lz],[-lx,lz],[lx,lz]].forEach(p=>{
+    const l=box(0.05,h,0.05,lm); l.position.set(p[0],h/2,p[1]); g.add(l);
+  });
+  g.position.set(x,0,z); scene.add(g); return g;
+}
+// stool
+function stool(x,z,c){
+  const g=new THREE.Group();
+  const seat=cyl(0.17,0.17,0.05,std(c||COL.amber,0.6)); seat.position.y=0.46; g.add(seat);
+  const pole=cyl(0.03,0.03,0.46,std(COL.metal,0.4,0.5)); pole.position.y=0.23; g.add(pole);
+  const base=cyl(0.16,0.18,0.03,std(COL.dark,0.5,0.3)); base.position.y=0.02; g.add(base);
+  g.position.set(x,0,z); scene.add(g); return g;
+}
+// simple person for scale
+function person(x,z,c,rot){
+  const g=new THREE.Group();
+  const body=cyl(0.11,0.16,0.62,std(c,0.8)); body.position.y=0.55; g.add(body);
+  const head=G(new THREE.Mesh(new THREE.SphereGeometry(0.11,18,16),std(0xe8b98c,0.9)));
+  head.position.y=0.98; g.add(head);
+  const hair=G(new THREE.Mesh(new THREE.SphereGeometry(0.115,16,12,0,6.3,0,1.9),std(0x2a2320,0.9)));
+  hair.position.y=1.0; g.add(hair);
+  g.rotation.y=rot||0; g.position.set(x,0,z); scene.add(g); return g;
+}
+
+/* ---------- ROOM shell ---------- */
+const RW=11.4, RD=9.2, RH=3.5; // width(x), depth(z), height
+// floor
+const floor=box(RW,0.1,RD,new THREE.MeshStandardMaterial({color:COL.floor,roughness:0.9}));
+floor.position.y=-0.05; scene.add(floor);
+// subtle floor grid
+(function(){
+  const gh=new THREE.GridHelper(Math.max(RW,RD),24,0xcfcabb,0xdedacb);
+  gh.position.y=0.002; gh.material.opacity=0.5; gh.material.transparent=true; scene.add(gh);
+})();
+
+// walls (back and left kept full, front/right low so we can see in)
+function wall(w,h,mat,x,y,z,ry){const m=box(w,h,0.12,mat);m.position.set(x,y,z);m.rotation.y=ry||0;scene.add(m);return m;}
+const wmat=std(COL.wall,0.95), wmat2=std(COL.wall2,0.95);
+wall(RW,RH,wmat,0,RH/2,-RD/2);              // back wall
+wall(RD,RH,wmat2,-RW/2,RH/2,0,Math.PI/2);   // left wall
+wall(RD,0.5,wmat2, RW/2,0.25,0,Math.PI/2);  // right low wall
+// front wall with a door gap on the left
+wall(RW*0.62,0.5,wmat, RW*0.19,0.25, RD/2,0);
+// door frame near left-front
+(function(){
+  const dm=std(COL.teal,0.6);
+  const dw=1.15, dh=2.15, dx=-RW/2+1.9, dz=RD/2;
+  const fr1=box(0.09,dh,0.14,dm); fr1.position.set(dx-dw/2,dh/2,dz); scene.add(fr1);
+  const fr2=box(0.09,dh,0.14,dm); fr2.position.set(dx+dw/2,dh/2,dz); scene.add(fr2);
+  const top=box(dw+0.18,0.12,0.14,dm); top.position.set(dx,dh,dz); scene.add(top);
+  const door=box(dw-0.06,dh-0.06,0.04,new THREE.MeshStandardMaterial({color:COL.glass,roughness:0.25,metalness:0.1,transparent:true,opacity:0.35}));
+  door.position.set(dx,dh/2,dz-0.02); scene.add(door);
+  // "Cửa vào" mat
+  const mat0=box(1.4,0.02,0.7,std(COL.amber,0.7)); mat0.position.set(dx,0.01,dz-0.55); scene.add(mat0);
+})();
+
+/* ---------- ZONE FLOOR PADS ----------
+ coordinate map (top-down): -X left, +X right, -Z back, +Z front(entrance)  */
+function pad(x,z,w,d,color,dashed){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
+    new THREE.MeshStandardMaterial({color:color,roughness:0.95,transparent:true,opacity:0.22}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.015,z); m.receiveShadow=true; scene.add(m);
+  // border
+  const g=new THREE.EdgesGeometry(new THREE.PlaneGeometry(w,d));
+  const line=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:color,linewidth:2}));
+  line.rotation.x=-Math.PI/2; line.position.set(x,0.02,z); scene.add(line);
+  return {x,z,w,d};
+}
+// Zones per diagram
+const Z1 = pad(-3.4,-2.5, 4.0, 3.6, COL.teal);        // Khu1 back-left
+const Z3 = pad(-3.4, 2.1, 4.0, 3.4, COL.navy);        // Khu3 front-left
+const Z2 = pad( 2.6,-1.2, 4.6, 5.2, COL.amber);       // Khu2 back-right (largest, center)
+const ZW = pad( 2.6, 2.9, 4.6, 2.0, COL.dash, true);  // AI wall + garden front-right
+
+/* ---------- KHU 1: VR + drone net ---------- */
+(function(){
+  // VR station
+  const t=table(1.6,0.7,0.75,std(COL.wood,0.7),-4.4,-3.3);
+  // 2 VR headsets
+  function vr(x,z){
+    const g=new THREE.Group();
+    const body=box(0.22,0.13,0.16,std(COL.dark,0.5,0.2)); body.position.y=0.82; g.add(body);
+    const visor=box(0.23,0.09,0.03,std(0x223, 0.3,0.3)); visor.position.set(0,0.82,0.09); g.add(visor);
+    const strap=G(new THREE.Mesh(new THREE.TorusGeometry(0.1,0.02,8,20,3.4),std(COL.teal,0.6)));
+    strap.rotation.y=Math.PI/2; strap.position.set(0,0.85,-0.04); g.add(strap);
+    g.position.set(x,0,z); scene.add(g);
+  }
+  vr(-4.7,-3.3); vr(-4.1,-3.3);
+  person(-3.6,-3.0,COL.teal,-0.5); // student in VR
+
+  // Drone net cage (nhà lưới)
+  const cx=-3.0, cz=-1.9, cw=3.0, cd=2.4, ch=2.4;
+  // net texture
+  const cvs=document.createElement('canvas'); cvs.width=cvs.height=128;
+  const ctx=cvs.getContext('2d'); ctx.clearRect(0,0,128,128);
+  ctx.strokeStyle='rgba(23,129,126,0.9)'; ctx.lineWidth=2;
+  for(let i=0;i<=128;i+=12){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,128);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(128,i);ctx.stroke();}
+  const netTex=new THREE.CanvasTexture(cvs); netTex.wrapS=netTex.wrapT=THREE.RepeatWrapping; netTex.repeat.set(4,3);
+  const netMat=new THREE.MeshStandardMaterial({map:netTex,transparent:true,opacity:0.6,side:THREE.DoubleSide,alphaTest:0.05});
+  const cage=new THREE.Group();
+  // 4 side nets + top
+  const sides=[
+    [cw,ch,0,ch/2,-cd/2,0],[cw,ch,0,ch/2,cd/2,0],
+    [cd,ch,-cw/2,ch/2,0,Math.PI/2],[cd,ch,cw/2,ch/2,0,Math.PI/2]
+  ];
+  sides.forEach(s=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(s[0],s[1]),netMat);
+    p.position.set(s[2],s[3],s[4]);p.rotation.y=s[5];cage.add(p);});
+  const topN=new THREE.Mesh(new THREE.PlaneGeometry(cw,cd),netMat);
+  topN.rotation.x=-Math.PI/2; topN.position.y=ch; cage.add(topN);
+  // frame poles
+  const fm=std(COL.teal,0.4,0.4);
+  [[-cw/2,-cd/2],[cw/2,-cd/2],[-cw/2,cd/2],[cw/2,cd/2]].forEach(p=>{
+    const pole=cyl(0.04,0.04,ch,fm); pole.position.set(p[0],ch/2,p[1]); cage.add(pole);});
+  cage.position.set(cx,0,cz); scene.add(cage);
+  // drone inside
+  const dr=new THREE.Group();
+  const dbody=box(0.16,0.05,0.16,std(COL.dark,0.4,0.3)); dr.add(dbody);
+  [[-0.16,-0.16],[0.16,-0.16],[-0.16,0.16],[0.16,0.16]].forEach(p=>{
+    const arm=box(0.02,0.02,0.02,std(COL.red,0.4)); arm.position.set(p[0],0,p[1]);
+    const prop=cyl(0.11,0.11,0.01,new THREE.MeshStandardMaterial({color:0xcccccc,transparent:true,opacity:0.4}));
+    prop.position.set(p[0],0.04,p[1]); dr.add(arm); dr.add(prop);});
+  dr.position.set(cx-0.4,1.5,cz+0.3); scene.add(dr);
+  dr.userData.spin=true; DRONE=dr;
+})();
+
+/* ---------- KHU 2: Robotics & AIoT (center of room) ---------- */
+(function(){
+  // Smart-city sandbox big table
+  const sb=table(2.6,1.8,0.75,std(0x3a4a3f,0.85),2.4,-2.1);
+  // city base
+  const base=box(2.5,0.05,1.7,std(0x5a7d5a,0.9)); base.position.set(2.4,0.8,-2.1); scene.add(base);
+  // roads
+  const rmat=std(0x3a3a3a,0.9);
+  const r1=box(2.5,0.02,0.3,rmat); r1.position.set(2.4,0.83,-2.1); scene.add(r1);
+  const r2=box(0.3,0.02,1.7,rmat); r2.position.set(2.4,0.83,-2.1); scene.add(r2);
+  // buildings
+  const bcols=[0xd98c5f,0x4f7fae,0xe0c060,0x7fae7f,0xb56f9e,0x6fb0ae];
+  let seed=7; const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  for(let i=0;i<16;i++){
+    const bw=0.16+rnd()*0.14, bh=0.18+rnd()*0.5;
+    const bx=2.4+(rnd()-0.5)*2.1, bz=-2.1+(rnd()-0.5)*1.4;
+    if(Math.abs(bx-2.4)<0.28||Math.abs(bz+2.1)<0.28) continue;
+    const b=box(bw,bh,bw,std(bcols[i%bcols.length],0.7)); b.position.set(bx,0.83+bh/2,bz); scene.add(b);
+  }
+  // autonomous car
+  const car=new THREE.Group();
+  const cb=box(0.22,0.07,0.12,std(COL.amber,0.5,0.3)); cb.position.y=0.05; car.add(cb);
+  const ct=box(0.12,0.06,0.11,std(0x223,0.3,0.3)); ct.position.set(-0.01,0.11,0); car.add(ct);
+  const sensor=cyl(0.02,0.02,0.03,std(COL.teal,0.4,0.5)); sensor.position.set(-0.01,0.16,0); car.add(sensor);
+  car.position.set(1.6,0.84,-2.1); scene.add(car); CAR=car; CAR.userData.t=0;
+
+  // Robot arm on its own table (the "star" display)
+  const at=table(1.0,0.9,0.75,std(COL.dark,0.5,0.3),4.0,0.0);
+  const arm=new THREE.Group();
+  const abase=cyl(0.16,0.2,0.12,std(COL.amber,0.4,0.4)); abase.position.y=0.06; arm.add(abase);
+  const j1=cyl(0.09,0.09,0.5,std(COL.navy,0.4,0.4)); j1.position.y=0.36; arm.add(j1);
+  const j2g=new THREE.Group();
+  const j2=cyl(0.07,0.07,0.42,std(COL.amber,0.4,0.4)); j2.position.y=0.21; j2g.add(j2);
+  const grip=box(0.06,0.12,0.13,std(COL.metal,0.4,0.6)); grip.position.y=0.44; j2g.add(grip);
+  j2g.position.y=0.6; j2g.rotation.z=-0.7; arm.add(j2g);
+  arm.position.set(4.0,0.75,0.0); scene.add(arm); ROBOARM=j2g;
+
+  // mini factory conveyor "Nhà máy mini thông minh"
+  const ct2=box(1.5,0.1,0.4,std(COL.dark,0.6,0.3)); ct2.position.set(1.4,0.55,0.2); scene.add(ct2);
+  for(let i=0;i<7;i++){const rl=cyl(0.05,0.05,0.4,std(COL.metal,0.4,0.6));
+    rl.rotation.x=Math.PI/2; rl.position.set(0.9+i*0.16,0.6,0.2); scene.add(rl);}
+  const legcv=std(COL.metal,0.5,0.4);
+  [[0.75,0.0],[2.05,0.0]].forEach(p=>{const l=box(0.06,0.55,0.35,legcv);l.position.set(p[0],0.27,0.2+p[1]);scene.add(l);});
+  const boxItem=box(0.14,0.14,0.14,std(COL.amber,0.6)); boxItem.position.set(1.4,0.72,0.2); scene.add(boxItem);
+  // sign
+  person(3.3,-2.2,COL.amber,2.4);
+  stool(2.4,-0.7,COL.amber);
+})();
+
+/* ---------- KHU 3: Science & Fabrication ---------- */
+(function(){
+  // lab bench along left wall
+  const lb=table(3.2,0.7,0.78,std(0xdcd7cd,0.7),-4.4,1.6);
+  // sink hint (water source)
+  const sink=box(0.4,0.08,0.4,std(COL.metal,0.4,0.6)); sink.position.set(-5.0,0.79,0.9); scene.add(sink);
+  const tap=cyl(0.02,0.02,0.2,std(COL.metal,0.3,0.7)); tap.position.set(-5.0,0.92,0.75); scene.add(tap);
+
+  // 3D printer
+  const p3=new THREE.Group();
+  const frame=box(0.42,0.5,0.42,new THREE.MeshStandardMaterial({color:0x2a2f36,roughness:0.4,metalness:0.5,transparent:true,opacity:0.85}));
+  frame.position.y=0.25; p3.add(frame);
+  const plate=box(0.34,0.02,0.34,std(COL.metal,0.3,0.6)); plate.position.y=0.14; p3.add(plate);
+  const gantry=box(0.42,0.03,0.06,std(COL.amber,0.5)); gantry.position.set(0,0.4,0); p3.add(gantry);
+  p3.position.set(-4.0,0.78,2.4); scene.add(p3);
+
+  // laser cutter
+  const lc=new THREE.Group();
+  const lcbody=box(0.7,0.28,0.45,std(0x333a41,0.4,0.4)); lcbody.position.y=0.14; lc.add(lcbody);
+  const lid=box(0.7,0.02,0.45,new THREE.MeshStandardMaterial({color:0x66c2c8,roughness:0.2,transparent:true,opacity:0.4}));
+  lid.position.y=0.3; lc.add(lid);
+  const beam=cyl(0.006,0.006,0.2,new THREE.MeshBasicMaterial({color:COL.red})); beam.position.set(0,0.18,0); lc.add(beam);
+  lc.position.set(-4.9,0.78,2.4); scene.add(lc);
+
+  // Green energy station: solar + wind
+  const gt=table(1.0,0.8,0.5,std(0x2f3a33,0.7),-2.4,3.0);
+  const panel=box(0.7,0.03,0.5,std(0x1b3a63,0.3,0.3)); panel.position.set(-2.4,0.72,3.0); panel.rotation.x=-0.5; scene.add(panel);
+  // grid lines on panel
+  const pe=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.7,0.03,0.5)),new THREE.LineBasicMaterial({color:0x3a6fae}));
+  pe.position.copy(panel.position); pe.rotation.x=-0.5; scene.add(pe);
+  // wind turbine
+  const wt=new THREE.Group();
+  const pole=cyl(0.03,0.04,0.9,std(COL.white,0.5)); pole.position.y=0.45; wt.add(pole);
+  const hub=cyl(0.04,0.04,0.06,std(COL.green,0.5)); hub.rotation.x=Math.PI/2; hub.position.y=0.9; wt.add(hub);
+  const blades=new THREE.Group();
+  for(let i=0;i<3;i++){const bl=box(0.02,0.36,0.06,std(COL.white,0.5)); bl.position.y=0.18;
+    const bg=new THREE.Group(); bg.add(bl); bg.rotation.z=i*2.094; blades.add(bg);}
+  blades.position.set(0,0.9,0.04); wt.add(blades); WIND=blades;
+  wt.position.set(-1.7,0,3.0); scene.add(wt);
+  person(-3.9,1.9,COL.navy,1.4);
+  stool(-3.6,2.4,COL.navy);
+})();
+
+/* ---------- WALL: AI modules + mechanical shelves ---------- */
+(function(){
+  const wz=RD/2-0.14; // front wall inner
+  // 3 AI panels mounted high on the right portion of front wall
+  const labels=[COL.teal,COL.amber,COL.red]; // nhận diện / cử chỉ / giọng nói
+  labels.forEach((c,i)=>{
+    const p=box(0.9,0.55,0.05,std(0x1c2530,0.4,0.3)); p.position.set(1.3+i*1.25,1.85,wz-0.02); scene.add(p);
+    const scr=box(0.8,0.46,0.02,new THREE.MeshStandardMaterial({color:c,roughness:0.35,emissive:c,emissiveIntensity:0.35}));
+    scr.position.set(1.3+i*1.25,1.85,wz-0.05); scene.add(scr);
+  });
+  // 5-shelf mechanical garden unit on right wall
+  const sx=RW/2-0.5;
+  const frameM=std(COL.navy,0.5,0.3);
+  const uprightL=box(0.05,2.2,0.6,frameM); uprightL.position.set(sx,1.1,1.6); scene.add(uprightL);
+  const uprightR=box(0.05,2.2,0.6,frameM); uprightR.position.set(sx,1.1,3.4); scene.add(uprightR);
+  for(let i=0;i<5;i++){
+    const sh=box(0.35,0.03,1.9,std(COL.wood,0.7)); sh.position.set(sx,0.4+i*0.44,2.5); scene.add(sh);
+    // little mechanisms per shelf
+    for(let j=0;j<3;j++){
+      const gearz=2.5+(j-1)*0.55;
+      if((i+j)%2===0){const g=cyl(0.09,0.09,0.05,std(COL.metal,0.5,0.6),12);g.rotation.z=Math.PI/2;g.position.set(sx,0.5+i*0.44,gearz);scene.add(g);}
+      else{const b=box(0.14,0.12,0.14,std([COL.amber,COL.teal,COL.red][j%3],0.6));b.position.set(sx,0.5+i*0.44,gearz);scene.add(b);}
+    }
+  }
+  person(1.6,2.4,COL.dash,3.14);
+})();
+
+/* ---------- CENTER: teacher desk + 75" screen + charging cabinet ---------- */
+(function(){
+  // teacher desk
+  const td=table(1.5,0.7,0.75,std(COL.wood,0.7),0.0,0.7);
+  const chair=new THREE.Group();
+  const cseat=box(0.4,0.05,0.4,std(COL.navy,0.6)); cseat.position.y=0.45; chair.add(cseat);
+  const cback=box(0.4,0.5,0.05,std(COL.navy,0.6)); cback.position.set(0,0.7,-0.18); chair.add(cback);
+  [[-0.17,-0.17],[0.17,-0.17],[-0.17,0.17],[0.17,0.17]].forEach(p=>{const l=box(0.04,0.45,0.04,std(COL.metal,0.4,0.5));l.position.set(p[0],0.22,p[1]);chair.add(l);});
+  chair.position.set(0,0,1.35); scene.add(chair);
+  // laptop
+  const lap=box(0.32,0.02,0.22,std(COL.dark,0.4,0.4)); lap.position.set(0,0.79,0.7); scene.add(lap);
+  const scr=box(0.32,0.2,0.02,new THREE.MeshStandardMaterial({color:COL.teal,roughness:0.3,emissive:COL.teal,emissiveIntensity:0.3}));
+  scr.position.set(0,0.88,0.6); scr.rotation.x=-0.35; scene.add(scr);
+
+  // 75" interactive screen on rolling cart, facing the room (toward back)
+  const cart=new THREE.Group();
+  const stand=box(0.16,1.0,0.16,std(COL.dark,0.4,0.4)); stand.position.y=0.5; cart.add(stand);
+  const foot=box(1.0,0.06,0.5,std(COL.dark,0.4,0.4)); foot.position.y=0.03; cart.add(foot);
+  const wheels=std(0x222,0.4,0.3);
+  [[-0.4,-0.2],[0.4,-0.2],[-0.4,0.2],[0.4,0.2]].forEach(p=>{const w=cyl(0.05,0.05,0.05,wheels);w.rotation.x=Math.PI/2;w.position.set(p[0],0.03,p[1]);cart.add(w);});
+  const bezel=box(1.7,1.0,0.08,std(0x15181c,0.4,0.3)); bezel.position.y=1.55; cart.add(bezel);
+  const disp=box(1.58,0.9,0.02,new THREE.MeshStandardMaterial({color:0x1a3540,roughness:0.25,emissive:0x1e4a5a,emissiveIntensity:0.5}));
+  disp.position.set(0,1.55,-0.045); cart.add(disp);
+  // simple slide content lines
+  const l1=box(1.0,0.07,0.01,new THREE.MeshBasicMaterial({color:COL.teal})); l1.position.set(-0.2,1.75,-0.055); cart.add(l1);
+  const l2=box(1.3,0.04,0.01,new THREE.MeshBasicMaterial({color:0x88aab5})); l2.position.set(-0.05,1.6,-0.055); cart.add(l2);
+  const l3=box(1.2,0.04,0.01,new THREE.MeshBasicMaterial({color:0x88aab5})); l3.position.set(-0.1,1.5,-0.055); cart.add(l3);
+  cart.position.set(0,0,-0.5); cart.rotation.y=Math.PI; scene.add(cart);
+
+  // charging cabinet
+  const cab=box(0.8,1.2,0.5,std(0x4a5560,0.6,0.2)); cab.position.set(1.2,0.6,0.9); scene.add(cab);
+  const dr1=box(0.02,1.0,0.44,std(COL.teal,0.5)); dr1.position.set(0.79,0.6,0.9); scene.add(dr1);
+  const handle=box(0.04,0.2,0.03,std(COL.metal,0.3,0.7)); handle.position.set(0.81,0.6,1.05); scene.add(handle);
+  person(-0.9,1.0,COL.teal,-1.9); // teacher
+})();
+
+/* ================= CAMERA ORBIT (custom) ================= */
+const orbit={
+  target:new THREE.Vector3(0,0.8,0),
+  cur:{th:Math.PI*0.62, ph:0.72, r:16, tx:0,ty:0.8,tz:0},
+  goal:{th:Math.PI*0.62, ph:0.72, r:16, tx:0,ty:0.8,tz:0},
+  auto:true
+};
+function applyCam(){
+  const c=orbit.cur;
+  orbit.target.set(c.tx,c.ty,c.tz);
+  const sp=c.ph; // polar from top
+  camera.position.set(
+    c.tx + c.r*Math.sin(sp)*Math.cos(c.th),
+    c.ty + c.r*Math.cos(sp),
+    c.tz + c.r*Math.sin(sp)*Math.sin(c.th)
+  );
+  camera.lookAt(orbit.target);
+}
+function setView(v){
+  const g=orbit.goal;
+  const P={
+    overview:{th:Math.PI*0.62,ph:0.72,r:16,tx:0,ty:0.8,tz:0},
+    k1:{th:Math.PI*0.95,ph:0.95,r:6.5,tx:-3.2,ty:1.0,tz:-2.2},
+    k2:{th:Math.PI*0.35,ph:0.9,r:7.5,tx:2.6,ty:0.9,tz:-1.0},
+    k3:{th:Math.PI*1.15,ph:1.0,r:6.5,tx:-3.6,ty:0.8,tz:2.0},
+    wall:{th:Math.PI*1.5,ph:1.05,r:6.0,tx:2.6,ty:1.2,tz:2.6},
+    teacher:{th:Math.PI*0.5,ph:0.95,r:5.5,tx:0,ty:1.1,tz:0.3}
+  }[v];
+  Object.assign(g,P);
+  orbit.auto=(v==='overview')?orbit.auto:false;
+}
+
+/* interaction */
+let dragging=false, panning=false, px=0, py=0;
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{
+  dragging=true; panning=(e.button===2); px=e.clientX; py=e.clientY; orbit.auto=false; el.setPointerCapture(e.pointerId);
+});
+el.addEventListener('pointermove',e=>{
+  if(!dragging)return; const dx=e.clientX-px, dy=e.clientY-py; px=e.clientX; py=e.clientY;
+  if(panning){
+    const g=orbit.goal, panS=orbit.goal.r*0.0016;
+    const cs=Math.cos(g.th),sn=Math.sin(g.th);
+    g.tx -= (dx*cs*panS) ; g.tz -= (dx*sn*panS);
+    g.ty += dy*panS; g.tx += sn*dy*0; // keep simple vertical pan
+  }else{
+    orbit.goal.th -= dx*0.006; orbit.goal.ph -= dy*0.006;
+    orbit.goal.ph=Math.max(0.18,Math.min(1.45,orbit.goal.ph));
+  }
+});
+addEventListener('pointerup',()=>{dragging=false;panning=false;});
+el.addEventListener('contextmenu',e=>e.preventDefault());
+el.addEventListener('wheel',e=>{e.preventDefault(); orbit.goal.r*=(1+Math.sign(e.deltaY)*0.08);
+  orbit.goal.r=Math.max(3.5,Math.min(26,orbit.goal.r));},{passive:false});
+
+/* buttons */
+document.querySelectorAll('#controls button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('#controls button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); setView(b.dataset.view);
+  });
+});
+const rotBtn=document.getElementById('rot');
+rotBtn.addEventListener('click',()=>{orbit.auto=!orbit.auto; rotBtn.classList.toggle('on',orbit.auto);});
+
+/* resize */
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();
+function tick(){
+  const dt=clock.getDelta(), t=clock.elapsedTime;
+  if(orbit.auto) orbit.goal.th+=dt*0.12;
+  // damp
+  const L=(a,b)=>a+(b-a)*Math.min(1,dt*4.5);
+  const c=orbit.cur,g=orbit.goal;
+  c.th=L(c.th,g.th);c.ph=L(c.ph,g.ph);c.r=L(c.r,g.r);
+  c.tx=L(c.tx,g.tx);c.ty=L(c.ty,g.ty);c.tz=L(c.tz,g.tz);
+  applyCam();
+  // animations
+  if(DRONE){DRONE.position.y=1.4+Math.sin(t*1.6)*0.18; DRONE.rotation.y+=dt*1.2; DRONE.children.forEach(ch=>{if(ch.geometry&&ch.geometry.type==='CylinderGeometry')ch.rotation.y+=dt*30;});}
+  if(CAR){CAR.userData.t+=dt*0.5; const a=CAR.userData.t; CAR.position.x=2.4+Math.cos(a)*0.85; CAR.position.z=-2.1+Math.sin(a)*0.55; CAR.rotation.y=-a+Math.PI/2;}
+  if(ROBOARM){ROBOARM.rotation.z=-0.7+Math.sin(t*0.9)*0.5;}
+  if(WIND){WIND.rotation.z+=dt*1.4;}
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+applyCam(); tick();
+</script>
+</body>
+</html>
